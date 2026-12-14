@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e8f5ff">
+  <title>小渔消消乐</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #415873;
+      --muted: #8294aa;
+      --blue: #77b8dc;
+      --blue-dark: #538eb7;
+      --pink: #f3a6bd;
+      --paper: rgba(255, 255, 255, .88);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse at 8% 10%, rgba(255,255,255,.95), transparent 28rem),
+        radial-gradient(ellipse at 92% 88%, rgba(255,221,234,.72), transparent 28rem),
+        linear-gradient(145deg, #e8f6ff 0%, #eff5ff 54%, #f8efff 100%);
+      overflow-x: hidden;
+    }
+    button { font: inherit; }
+    .page { width: min(820px, 100%); margin: 0 auto; padding: 34px 20px 42px; }
+    header { text-align: center; margin-bottom: 20px; }
+    .eyebrow { color: var(--blue-dark); font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; }
+    h1 { margin: 7px 0 5px; font-size: clamp(28px, 5vw, 42px); letter-spacing: .04em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 14px; }
+    .game-shell {
+      padding: clamp(16px, 4vw, 28px);
+      border: 1px solid rgba(255,255,255,.9);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: 0 22px 70px rgba(95, 135, 172, .16), inset 0 1px 0 white;
+      backdrop-filter: blur(10px);
+    }
+    .hud { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .stats { display: flex; gap: 10px; }
+    .stat {
+      min-width: 112px; padding: 9px 14px; border-radius: 15px;
+      background: #f2f8fc; border: 1px solid #e7f0f7;
+    }
+    .stat-label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 1px; }
+    .stat strong { font-size: 17px; }
+    .stat strong span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .restart {
+      border: 1px solid #d8e9f5; background: white; color: var(--blue-dark);
+      padding: 10px 14px; border-radius: 13px; cursor: pointer; font-weight: 700;
+      transition: transform .16s, background .16s;
+    }
+    .restart:hover { transform: translateY(-2px); background: #f4fbff; }
+    .restart:focus-visible, .card:focus-visible, .modal-button:focus-visible { outline: 3px solid #f4a8c1; outline-offset: 3px; }
+    .board {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(8px, 2vw, 14px);
+      max-width: 690px; margin: 0 auto;
+    }
+    .card {
+      position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 18px;
+      background: transparent; cursor: pointer; perspective: 700px; -webkit-tap-highlight-color: transparent;
+    }
+    .card-inner { position: absolute; inset: 0; transition: transform .38s cubic-bezier(.2,.75,.2,1); transform-style: preserve-3d; }
+    .card.is-open .card-inner, .card.is-matched .card-inner { transform: rotateY(180deg) scale(.97); }
+    .card-face {
+      position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+      border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    .card-back {
+      color: white; border: 1px solid rgba(255,255,255,.95);
+      background: linear-gradient(145deg, #9ed5ee, #76b3d5 65%, #88b7df);
+      box-shadow: 0 5px 12px rgba(88, 139, 177, .17), inset 0 1px 0 rgba(255,255,255,.7);
+      transition: filter .15s, transform .15s;
+    }
+    .card:not(:disabled):hover .card-back { filter: brightness(1.06); transform: translateY(-2px); }
+    .card-back::before { content: ""; width: 54%; height: 54%; position: absolute; border: 1px solid rgba(255,255,255,.46); border-radius: 50%; }
+    .card-back::after { content: "✦"; position: relative; font-size: clamp(21px, 4vw, 33px); color: #fff8fc; text-shadow: 0 2px 4px rgba(58, 116, 155, .2); }
+    .card-front { transform: rotateY(180deg); background: #fff; border: 2px solid #e3f1fa; box-shadow: 0 5px 14px rgba(88, 139, 177, .13); }
+    .card-front img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .card.is-matched { cursor: default; animation: vanish .48s ease forwards; pointer-events: none; }
+    .card.is-matched .card-front { border-color: #b8e6d1; background: #f7fff9; }
+    @keyframes vanish { 0% { opacity: 1; transform: scale(1); } 65% { opacity: .75; transform: scale(1.12); } 100% { opacity: 0; transform: scale(.45); } }
+    .hint { margin: 17px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+    .hint b { color: var(--blue-dark); }
+    .confetti-layer { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+    .confetti { position: absolute; top: -12vh; opacity: 0; animation: rain var(--duration) linear var(--delay) forwards; }
+    @keyframes rain { 0% { transform: translate3d(0,-8vh,0) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate3d(var(--drift),110vh,0) rotate(620deg); opacity: .9; } }
+    .modal {
+      position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px;
+      background: rgba(49, 70, 96, .34); backdrop-filter: blur(7px);
+    }
+    .modal[hidden] { display: none; }
+    .dialog {
+      width: min(390px, 100%); position: relative; padding: 24px 25px 26px; text-align: center;
+      background: #fff; border: 1px solid rgba(255,255,255,.9); border-radius: 28px;
+      box-shadow: 0 24px 80px rgba(47, 73, 104, .25); animation: pop .35s cubic-bezier(.16,1.3,.4,1);
+    }
+    @keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.88); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .result-art { width: 176px; aspect-ratio: 1; margin: -3px auto 4px; position: relative; }
+    .result-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .stamp {
+      position: absolute; right: 9px; bottom: 15px; width: 48px; height: 48px; display: grid; place-items: center;
+      border: 3px solid white; border-radius: 50%; color: white; font-size: 29px; font-weight: 900;
+      box-shadow: 0 5px 13px rgba(53, 82, 110, .2); transform: rotate(9deg);
+    }
+    .win .stamp { background: #63c58e; }
+    .lose .stamp { background: #f17f93; }
+    .dialog h2 { margin: 1px 0 6px; font-size: 25px; }
+    .dialog p { margin: 0 0 19px; color: var(--muted); font-size: 14px; }
+    .modal-button {
+      min-width: 180px; border: 0; border-radius: 15px; padding: 12px 22px; color: white;
+      background: linear-gradient(135deg, #79bfdf, #729bd1); box-shadow: 0 7px 15px rgba(93, 151, 194, .25);
+      cursor: pointer; font-weight: 800; transition: transform .15s, filter .15s;
+    }
+    .modal-button:hover { transform: translateY(-2px); filter: brightness(1.04); }
+    @media (max-width: 560px) {
+      .page { padding: 25px 13px 30px; }
+      .game-shell { border-radius: 23px; }
+      .board { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 390px; }
+      .card, .card-face { border-radius: 16px; }
+      .hud { align-items: stretch; }
+      .stats { flex: 1; }
+      .stat { flex: 1; min-width: 0; padding: 8px 10px; }
+      .restart { align-self: center; padding: 10px 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="eyebrow">Sticker Match</div>
+      <h1>小渔消消乐</h1>
+      <p class="subtitle">翻开两张一样的表情包，就能把它们消除啦！</p>
+    </header>
+    <section class="game-shell" aria-label="表情包配对游戏">
+      <div class="hud">
+        <div class="stats">
+          <div class="stat"><span class="stat-label">当前关卡</span><strong>第 <span id="level">1</span> 关</strong></div>
+          <div class="stat"><span class="stat-label">剩余步数</span><strong id="moves">40 <span>步</span></strong></div>
+        </div>
+        <button class="restart" id="restart" type="button" aria-label="重新开始本关">↻　重开本关</button>
+      </div>
+      <div class="board" id="board" aria-label="表情包牌面"></div>
+      <p class="hint">记住每张表情包的位置，<b>两张相同</b>就可以消除～</p>
+    </section>
+  </main>
+  <div class="confetti-layer" id="confetti" aria-hidden="true"></div>
+  <div class="modal" id="result" hidden>
+    <section class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="result-title" aria-describedby="result-text">
+      <div class="result-art"><img id="result-image" src="" alt=""><span class="stamp" id="stamp" aria-hidden="true"></span></div>
+      <h2 id="result-title"></h2>
+      <p id="result-text"></p>
+      <button class="modal-button" id="result-action" type="button"></button>
+    </section>
+  </div>
+  <script>
+    (() => {
+      const stickers = [
+        { file: '01_冷汗.gif', name: '冷汗' },
+        { file: '02_睡觉.gif', name: '睡觉' },
+        { file: '03_比耶.gif', name: '比耶' },
+        { file: '04_大哭.gif', name: '大哭' },
+        { file: '05_震惊.gif', name: '震惊' },
+        { file: '06_敲锅.gif', name: '敲锅' },
+        { file: '07_疑惑.gif', name: '疑惑' },
+        { file: '08_摸头.gif', name: '摸头' },
+        { file: '09_得意.gif', name: '得意' }
+      ];
+      const board = document.querySelector('#board');
+      const levelText = document.querySelector('#level');
+      const movesText = document.querySelector('#moves');
+      const modal = document.querySelector('#result');
+      const dialog = document.querySelector('#dialog');
+      const confetti = document.querySelector('#confetti');
+      const resultImage = document.querySelector('#result-image');
+      const resultTitle = document.querySelector('#result-title');
+      const resultText = document.querySelector('#result-text');
+      const resultAction = document.querySelector('#result-action');
+      const stamp = document.querySelector('#stamp');
+      let level = 1;
+      let movesLeft = 40;
+      let openCards = [];
+      let matchedPairs = 0;
+      let locked = false;
+      let finished = false;
+      let mismatchTimer;
+
+      const moveLimit = () => Math.max(30, 40 - (level - 1) * 2);
+      const shuffle = (items) => {
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+        return items;
+      };
+
+      function startLevel() {
+        window.clearTimeout(mismatchTimer);
+        movesLeft = moveLimit();
+        openCards = [];
+        matchedPairs = 0;
+        locked = false;
+        finished = false;
+        modal.hidden = true;
+        confetti.replaceChildren();
+        levelText.textContent = level;
+        updateMoves();
+        const cards = shuffle(stickers.flatMap((sticker, id) => [
+          { ...sticker, id, copy: 0 }, { ...sticker, id, copy: 1 }
+        ]));
+        board.replaceChildren(...cards.map((card, index) => createCard(card, index)));
+      }
+
+      function updateMoves() {
+        movesText.innerHTML = `${movesLeft} <span>步</span>`;
+      }
+
+      function createCard(card, index) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'card';
+        button.dataset.id = card.id;
+        button.setAttribute('aria-label', `第 ${index + 1} 张，未翻开`);
+        button.innerHTML = `<span class="card-inner"><span class="card-face card-back" aria-hidden="true"></span><span class="card-face card-front"><img src="assets/${encodeURIComponent(card.file)}" alt="${card.name}表情包"></span></span>`;
+        button.addEventListener('click', () => flipCard(button, card, index));
+        return button;
+      }
+
+      function flipCard(button, card, index) {
+        if (finished || locked || button.disabled || button.classList.contains('is-open')) return;
+        button.classList.add('is-open');
+        button.setAttribute('aria-label', `第 ${index + 1} 张，${card.name}`);
+        openCards.push({ button, card });
+        if (openCards.length < 2) return;
+
+        movesLeft--;
+        updateMoves();
+        const [first, second] = openCards;
+        if (first.card.id === second.card.id) {
+          first.button.classList.add('is-matched');
+          second.button.classList.add('is-matched');
+          first.button.disabled = true;
+          second.button.disabled = true;
+          first.button.setAttribute('aria-label', `${first.card.name}，已消除`);
+          second.button.setAttribute('aria-label', `${second.card.name}，已消除`);
+          matchedPairs++;
+          openCards = [];
+          if (matchedPairs === stickers.length) {
+            finished = true;
+            window.setTimeout(() => showWin(), 520);
+          } else if (movesLeft === 0) {
+            finished = true;
+            window.setTimeout(() => showLoss(), 520);
+          }
+        } else {
+          locked = true;
+          mismatchTimer = window.setTimeout(() => {
+            for (const item of openCards) {
+              item.button.classList.remove('is-open');
+              const position = [...board.children].indexOf(item.button) + 1;
+              item.button.setAttribute('aria-label', `第 ${position} 张，未翻开`);
+            }
+            openCards = [];
+            locked = false;
+            if (movesLeft === 0) showLoss();
+          }, 850);
+        }
+      }
+
+      function showWin() {
+        finished = true;
+        dialog.className = 'dialog win';
+        resultImage.src = 'assets/03_%E6%AF%94%E8%80%B6.gif';
+        resultImage.alt = '比耶表情包';
+        stamp.textContent = '✓';
+        resultTitle.textContent = '太棒啦，通关！';
+        resultText.textContent = `第 ${level} 关完成，下一关也来挑战吧！`;
+        resultAction.textContent = '进入下一关　→';
+        resultAction.onclick = () => { level++; startLevel(); };
+        modal.hidden = false;
+        launchConfetti();
+        resultAction.focus();
+      }
+
+      function showLoss() {
+        finished = true;
+        dialog.className = 'dialog lose';
+        resultImage.src = 'assets/04_%E5%A4%A7%E5%93%AD.gif';
+        resultImage.alt = '大哭表情包';
+        stamp.textContent = '✕';
+        resultTitle.textContent = '哎呀，步数用完啦';
+        resultText.textContent = '没关系，再从头开始试一次吧！';
+        resultAction.textContent = '重新开始　↻';
+        resultAction.onclick = startLevel;
+        modal.hidden = false;
+        resultAction.focus();
+      }
+
+      function launchConfetti() {
+        const pieces = ['🎉', '✨', '🎊', '🌟', '💠', '🎀'];
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < 90; i++) {
+          const piece = document.createElement('span');
+          piece.className = 'confetti';
+          piece.textContent = pieces[Math.floor(Math.random() * pieces.length)];
+          piece.style.left = `${Math.random() * 100}%`;
+          piece.style.fontSize = `${14 + Math.random() * 20}px`;
+          piece.style.setProperty('--delay', `${Math.random() * 2.5}s`);
+          piece.style.setProperty('--duration', `${3.2 + Math.random() * 3}s`);
+          piece.style.setProperty('--drift', `${Math.round((Math.random() - .5) * 190)}px`);
+          fragment.append(piece);
+        }
+        confetti.replaceChildren(fragment);
+      }
+
+      document.querySelector('#restart').addEventListener('click', startLevel);
+      startLevel();
+    })();
+  </script>
+</body>
+</html>
